@@ -106,10 +106,33 @@ GLOBAL_LIST_INIT(campaign_zone_defs, list(
 
 /obj/structure/fluff/statue/small/route_stand
 	name = "route stand"
-	desc = "A stone stand that will show the road ahead."
+	desc = "A stone stand showing the available routes."
 
 /obj/structure/fluff/statue/small/route_stand/attack_hand(mob/user)
-	to_chat(user, span_notice("The route map is not ready yet."))
+	if(!user?.client)
+		return TRUE
+	var/list/choices = list()
+	for(var/id in GLOB.campaign_zone_defs)
+		var/list/def = GLOB.campaign_zone_defs[id]
+		if(def["kind"] != "arena" || !length(campaign_spots(id, "player_slot")))
+			continue
+		choices[def["name"]] = id
+	if(!length(choices))
+		to_chat(user, span_warning("No routes are available on this map."))
+		return TRUE
+	var/picked = input(user, "Inspect a destination", "Route Stand") as null|anything in choices
+	if(!picked || QDELETED(src) || QDELETED(user) || !user.client || !Adjacent(user))
+		return TRUE
+	var/zone_id = choices[picked]
+	var/list/def = GLOB.campaign_zone_defs[zone_id]
+	to_chat(user, span_notice("[def["name"]]: [def["desc"]]"))
+	if(user.client.campaign_role != CAMPAIGN_ROLE_DM)
+		return TRUE
+	var/confirm = alert(user, "Send the party to [picked]?", "Route Stand", "Send", "Cancel")
+	if(confirm != "Send" || QDELETED(src) || QDELETED(user) || !Adjacent(user) || user.client?.campaign_role != CAMPAIGN_ROLE_DM)
+		return TRUE
+	var/sent = campaign_send_party(zone_id)
+	to_chat(user, span_notice("Sent [sent] hero(es) to [picked]."))
 	return TRUE
 
 // ----------------------------------------------------------------------------
