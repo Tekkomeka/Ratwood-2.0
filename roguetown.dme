@@ -3230,5 +3230,5 @@
 #include "modular_campaign\code\campaign_zones.dm"
 #include "modular_campaign\code\campaign_job.dm"
 #include "modular_campaign\code\campaign_spank_debuff.dm"
-#include "modular_campaign\code\campaign_bandit.dm"
+// CAMPAIGN_DEVIATION: incompatible scripted sexual-assault NPC excluded; nonsexual encounter replacement pending.
 // END_INCLUDE
