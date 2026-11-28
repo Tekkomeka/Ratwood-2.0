@@ -24,9 +24,9 @@
 	PRIVATE_PROC(TRUE)
 	if(!client)
 		return
-	if(GLOB.campaign_settings.clean_start) // CAMPAIGN: no notices, changelog, donator level or server links
-		return
 
+	if(GLOB.campaign_settings.clean_start)
+		return
 	var/motd = global.config.motd
 	if(motd)
 		to_chat(src, "<div class=\"motd\">[motd]</div>", handle_whitespace=FALSE)
@@ -85,7 +85,7 @@
 			postfix = "soon"
 		to_chat(src, "The game will start [postfix].")
 
-		SSvote.on_client_login(client)
+		SSvote.send_vote(client)
 		var/usedkey = ckey(key)
 		var/list/thinz = list("takes a seat.", "settles in.", "joins the session", "joins the table.", "becomes a player.")
 		SEND_TEXT(world, span_notice("[usedkey] [pick(thinz)]"))
