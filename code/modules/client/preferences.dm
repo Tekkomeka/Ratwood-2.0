@@ -994,7 +994,7 @@ GLOBAL_LIST_EMPTY(chosen_names)
 				dat += "<b>Waiting for the game to start...</b>"
 			else
 				dat += "<a href='byond://?src=[REF(N)];late_join=1'>JOIN GAME</a>"
-			dat += "<br><a href='?_src_=prefs;preference=campaign_build;action=open'>CHARACTER BUILD</a>"
+			dat += "<br><a href='?_src_=prefs;preference=campaign_build;task=open'>CHARACTER BUILD</a>"
 		else
 			if(SSticker.current_state <= GAME_STATE_PREGAME)
 				switch(N.ready)
