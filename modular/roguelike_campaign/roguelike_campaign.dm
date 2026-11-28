@@ -21,7 +21,6 @@
 
 /datum/rogue_campaign_profile
 	var/ckey
-	var/currency = 0
 	var/floor = 1
 	var/room = 0
 	var/specialization
@@ -92,17 +91,25 @@
 /datum/rogue_campaign/proc/add_currency(client/C, amount)
 	if(!is_player(C) || amount <= 0)
 		return FALSE
-	var/datum/rogue_campaign_profile/profile = get_profile(C)
-	profile.currency += amount
-	return profile.currency
+	if(!C.prefs || !isnum(amount))
+		return FALSE
+	var/previous = C.prefs.campaign_currency
+	C.prefs.campaign_currency += amount
+	if(!C.prefs.save_preferences())
+		C.prefs.campaign_currency = previous
+		return FALSE
+	return C.prefs.campaign_currency
 
 /datum/rogue_campaign/proc/spend_currency(client/C, amount)
 	if(!is_player(C) || amount <= 0)
 		return FALSE
-	var/datum/rogue_campaign_profile/profile = get_profile(C)
-	if(profile.currency < amount)
+	if(!C.prefs || !isnum(amount) || C.prefs.campaign_currency < amount)
 		return FALSE
-	profile.currency -= amount
+	var/previous = C.prefs.campaign_currency
+	C.prefs.campaign_currency -= amount
+	if(!C.prefs.save_preferences())
+		C.prefs.campaign_currency = previous
+		return FALSE
 	return TRUE
 
 /datum/rogue_campaign/proc/enter_hub()
