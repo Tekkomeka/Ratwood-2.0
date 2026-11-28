@@ -23,7 +23,6 @@
 	announce_latejoin = FALSE
 	show_in_credits = FALSE
 	give_bank_account = FALSE
-	no_virtue = TRUE
 	social_rank = SOCIAL_RANK_PEASANT
 	tutorial = "You are a character in a story told by the Game Master. Your build was chosen in the character menu; clothes, gear and the road ahead are up to the GM."
 
