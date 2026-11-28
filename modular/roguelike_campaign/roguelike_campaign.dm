@@ -340,9 +340,11 @@
 			actions += list("Resolve encounter", "Return to checkpoint")
 	else
 		actions += list("Join player", "Join GM")
-	var/action = input(src, "Campaign action", "Campaign") as null|anything in actions
+	var/action = input(src, "Campaign action (diagnostic build 2)", "Campaign") as null|anything in actions
+	world.log << "CAMPAIGN MENU: [ckey] action=[action]"
 	if(!action)
 		return
+	to_chat(src, "Campaign selected: [action]")
 	switch(action)
 		if("Status")
 			to_chat(src, "Campaign: [C.state_name()] | Floor [C.floor]/[ROGUE_CAMPAIGN_MAX_FLOORS] | Cleared rooms [C.room]/[ROGUE_CAMPAIGN_ROOMS_PER_FLOOR] | Players [C.players.len]/[C.max_players] | Ready [C.ready_players.len]")
@@ -396,6 +398,9 @@
 				C.return_to_checkpoint()
 
 	if(action != "Status")
-		rogue_campaign_menu()
+		world.log << "CAMPAIGN MENU: [ckey] completed [action]"
+		spawn(1)
+			if(src)
+				rogue_campaign_menu()
 
 GLOBAL_DATUM_INIT(rogue_campaign, /datum/rogue_campaign, new)
