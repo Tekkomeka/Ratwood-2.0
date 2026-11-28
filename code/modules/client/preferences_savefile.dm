@@ -239,9 +239,6 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 	S["windowflash"]		>> windowflashing
 	S["be_special"] 		>> be_special
 	S["triumphs"]			>> triumphs
-	S["campaign_currency"] >> campaign_currency
-	if(!isnum(campaign_currency) || campaign_currency < 0)
-		campaign_currency = 0
 	S["musicvol"]			>> musicvol
 	S["combatmusicvol"]		>> combatmusicvol
 	S["lobbymusicvol"]		>> lobbymusicvol
@@ -391,7 +388,6 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 	//general preferences
 	WRITE_FILE(S["asaycolor"], asaycolor)
 	WRITE_FILE(S["triumphs"], triumphs)
-	WRITE_FILE(S["campaign_currency"], campaign_currency)
 	WRITE_FILE(S["musicvol"], musicvol)
 	WRITE_FILE(S["combatmusicvol"], combatmusicvol)
 	WRITE_FILE(S["lobbymusicvol"], lobbymusicvol)
