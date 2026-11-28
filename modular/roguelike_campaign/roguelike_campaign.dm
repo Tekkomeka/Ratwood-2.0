@@ -350,9 +350,15 @@
 				var/datum/rogue_campaign_profile/P = C.get_profile(src)
 				to_chat(src, "Currency: [P.currency] | Specialization: [P.specialization] | Bonuses: [P.bonuses.len]")
 		if("Join player")
-			C.register_player(src)
+			if(C.register_player(src))
+				to_chat(src, span_notice("Campaign: joined as Player."))
+			else
+				to_chat(src, span_warning("Campaign: unable to join as Player. Check party capacity, role and run state."))
 		if("Join GM")
-			C.register_game_master(src)
+			if(C.register_game_master(src))
+				to_chat(src, span_notice("Campaign: joined as GM."))
+			else
+				to_chat(src, span_warning("Campaign: unable to join as GM."))
 		if("Leave")
 			if(C.is_player(src))
 				C.unregister_player(src)
@@ -388,5 +394,8 @@
 		if("Return to checkpoint")
 			if(C.is_game_master(src))
 				C.return_to_checkpoint()
+
+	if(action != "Status")
+		rogue_campaign_menu()
 
 GLOBAL_DATUM_INIT(rogue_campaign, /datum/rogue_campaign, new)
