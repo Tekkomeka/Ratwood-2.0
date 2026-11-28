@@ -1,0 +1,33 @@
+{
+	"map_name": "Noble Manor",
+	"map_path": "map_files/manor",
+	"map_file": [
+		"manor.dmm"
+	],
+	"traits": [
+		{
+			"Up": true
+		},
+		{
+			"Up": true,
+			"Down": true
+		},
+		{
+			"Up": true,
+			"Down": true
+		},
+		{
+			"Down": true
+		}
+	],
+	"other_z": [],
+	"minetype": null,
+	"space_empty_levels": 0,
+	"space_ruin_levels": 0,
+	"shuttles": {
+		"cargo": "cargo_rogue",
+		"ferry": "ferry_base",
+		"whiteship": "whiteship_box",
+		"emergency": "emergency_rogue"
+	}
+}

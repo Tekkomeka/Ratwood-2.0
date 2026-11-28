@@ -13,9 +13,7 @@ Format:
 	votable (is this map votable)
 endmap
 
-map rogueworld
+map hub
 	default
-	#voteweight 1.5
 	votable
 endmap
-

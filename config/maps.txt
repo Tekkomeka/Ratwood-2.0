@@ -13,25 +13,7 @@ Format:
 	votable (is this map votable)
 endmap
 
-map roguetest
-endmap
-
-map roguetest_nootherz
-endmap
-
-
-map dun_world
-	votable
-endmap
-
-map rockhill
+map hub
 	default
 	votable
-endmap
-
-map byos
-	maxplayers 100
-endmap
-
-map deserttown
 endmap

@@ -20,6 +20,13 @@
 	var/list/statindex = list()
 	var/datum/patron/patron = /datum/patron/godless
 
+/// Print our stat block to someone watching us, such as an observer on our HUD.
+/mob/living/proc/print_stats(mob/user)
+	if(!user)
+		return
+	to_chat(user, "<span class='info'>STR: \Roman [STASTR] | PER: \Roman [STAPER] | INT: \Roman [STAINT] | CON: \Roman [STACON]</span>")
+	to_chat(user, "<span class='info'>WIL: \Roman [STAWIL] | SPD: \Roman [STASPD] | FOR: \Roman [STALUC] | PATRON: [patron]</span>")
+
 /mob/living/proc/init_faith()
 	set_patron(/datum/patron/godless)
 
@@ -53,7 +60,7 @@
 	if(ishuman(src))
 		var/mob/living/carbon/human/H = src
 
-		if (H.statpack)
+		if (H.statpack && !GLOB.campaign_settings.campaign_mode) // CAMPAIGN: statpacks are replaced by the campaign builder
 			H.statpack.apply_to_human(H)
 		if (H.dna?.species) // LETHALSTONE EDIT: apply our race bonus, if we have one
 			var/datum/species/species = H.dna.species
@@ -71,7 +78,7 @@
 				change_stat(STATKEY_SPD, -2)
 				change_stat(STATKEY_PER, -1)
 				change_stat(STATKEY_CON, -2)
-				change_stat(STATKEY_INT, 2)
+				change_stat(STATKEY_INT, 3)
 				change_stat(STATKEY_LCK, 1)
 		if(key)
 			if(check_blacklist(ckey(key)))
@@ -166,7 +173,7 @@
 				BUFPER++
 			STAPER = newamt
 			see_override = initial(src.see_invisible) + (STAPER/3.25) //PER is far easier to get in Rogueslop 2.0
-			update_sight() //This also fixes a few new bugs that have come and gone. 
+			update_sight() //This also fixes a few new bugs that have come and gone.
 			update_fov_angles()
 
 		if(STATKEY_INT)
@@ -272,7 +279,7 @@
 
 /// Calculates a luck value in the range [1, 400] (calculated as STALUC^2), then maps the result linearly to the given range
 /// min must be >= 0, max must be <= 100, and min must be <= max
-/// For giving 
+/// For giving
 /mob/living/proc/get_scaled_sq_luck(min, max)
 	if (min < 0)
 		min = 0
@@ -306,11 +313,16 @@
 					play_overhead_indicator('icons/mob/overhead_effects.dmi', "sign_Xylix", 15, MUTATIONS_LAYER, private = TRAIT_XYLIX_DEVOTEE, soundin = 'sound/items/gem.ogg', y_offset = 32)
 					add_stress(/datum/stressevent/xylixian_pity)
 			return failed
-	else if(STALUC < 10)
-		var/failed = prob((10 - STALUC) * multi)
+	else
+		var/chance = max(10 - STALUC, 0) * multi
+		if(has_status_effect(/datum/status_effect/debuff/zizo_misfortune))
+			chance += 10
+		if(!chance)
+			return
+		var/failed = prob(chance)
 		// if we failed, but we're a xylixian devotee, we get another shot
 		if(failed && HAS_TRAIT(src, TRAIT_XYLIX_DEVOTEE))
-			failed = prob((10 - STALUC) * multi)
+			failed = prob(chance)
 			// if xylix twisted fate into our favour, get a little jingle from them
 			if(!failed)
 				play_overhead_indicator('icons/mob/overhead_effects.dmi', "sign_Xylix", 15, MUTATIONS_LAYER, private = TRAIT_XYLIX_DEVOTEE, soundin = 'sound/items/gem.ogg', y_offset = 32)
