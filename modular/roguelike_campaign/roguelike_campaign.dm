@@ -45,6 +45,11 @@
 	var/list/ready_players = list()
 	var/selected_route
 	var/encounter_generation = 0
+	var/checkpoint_floor = 1
+	var/checkpoint_room = 0
+	var/list/encounter_mobs = list()
+	var/encounter_sealed = FALSE
+	var/encounter_registered = 0
 
 /datum/rogue_campaign/proc/get_profile(client/C, create_if_missing = TRUE)
 	if(!C || !C.ckey)
@@ -57,15 +62,14 @@
 	return profile
 
 /datum/rogue_campaign/proc/register_player(client/C)
-	if(!C || !C.mob)
-		return FALSE
-	if(state != ROGUE_CAMPAIGN_STATE_LOBBY && state != ROGUE_CAMPAIGN_STATE_HUB)
-		to_chat(C, span_warning("The campaign is not accepting new players right now."))
+	if(!C || !C.mob || is_game_master(C))
 		return FALSE
 	if(C.ckey in players)
+		players[C.ckey] = C
 		return TRUE
+	if(state != ROGUE_CAMPAIGN_STATE_LOBBY && state != ROGUE_CAMPAIGN_STATE_COMPLETE)
+		return FALSE
 	if(players.len >= max_players)
-		to_chat(C, span_warning("The campaign party is full ([max_players] players)."))
 		return FALSE
 	players[C.ckey] = C
 	get_profile(C)
@@ -80,14 +84,16 @@
 /datum/rogue_campaign/proc/register_game_master(client/C)
 	if(!C || !C.mob)
 		return FALSE
+	if(is_player(C))
+		return FALSE
 	game_masters[C.ckey] = C
 	return TRUE
 
 /datum/rogue_campaign/proc/is_game_master(client/C)
-	return !!(C && (C.ckey in game_masters))
+	return !!(C && game_masters[C.ckey] == C)
 
 /datum/rogue_campaign/proc/is_player(client/C)
-	return !!(C && (C.ckey in players))
+	return !!(C && players[C.ckey] == C)
 
 /datum/rogue_campaign/proc/add_currency(client/C, amount)
 	if(!is_player(C) || !isnum(amount) || amount <= 0 || round(amount) != amount)
@@ -112,6 +118,9 @@
 		return FALSE
 	floor = 1
 	room = 0
+	checkpoint_floor = 1
+	checkpoint_room = 0
+	clear_encounter()
 	selected_route = null
 	ready_players.Cut()
 	profiles.Cut()
@@ -152,78 +161,100 @@
 	return ready_players.len >= players.len
 
 /datum/rogue_campaign/proc/start_encounter(route_id)
-	if(state != ROGUE_CAMPAIGN_STATE_ROUTE || !players.len || ready_players.len < players.len)
+	if(state != ROGUE_CAMPAIGN_STATE_ROUTE || !route_id || !players.len || ready_players.len < players.len)
 		return FALSE
+	clear_encounter()
 	selected_route = route_id
 	state = (room == ROGUE_CAMPAIGN_ROOMS_PER_FLOOR - 1) ? ROGUE_CAMPAIGN_STATE_BOSS : ROGUE_CAMPAIGN_STATE_ENCOUNTER
 	encounter_generation++
 	return TRUE
 
-/datum/rogue_campaign/proc/award_kill(mob/living/killed)
-	if(state != ROGUE_CAMPAIGN_STATE_ENCOUNTER || !killed)
-		return
-	for(var/player_key in players)
-		var/client/C = players[player_key]
-		if(C && C.mob && get_dist(C.mob, killed) <= world.view)
-			add_currency(C, ROGUE_CAMPAIGN_KILL_REWARD)
+/datum/rogue_campaign/proc/is_encounter()
+	return state == ROGUE_CAMPAIGN_STATE_ENCOUNTER || state == ROGUE_CAMPAIGN_STATE_BOSS
 
-/datum/rogue_campaign/proc/complete_room()
-	if(state != ROGUE_CAMPAIGN_STATE_ENCOUNTER)
+/datum/rogue_campaign/proc/clear_encounter()
+	encounter_mobs.Cut()
+	encounter_registered = 0
+	encounter_sealed = FALSE
+
+/datum/rogue_campaign/proc/register_encounter_mob(mob/living/M, generation)
+	if(!is_encounter() || encounter_sealed || generation != encounter_generation || !M || M.stat == DEAD || (M in encounter_mobs))
 		return FALSE
-	room++
+	encounter_mobs[M] = FALSE
+	encounter_registered++
+	return TRUE
+
+/datum/rogue_campaign/proc/seal_encounter(generation)
+	if(!is_encounter() || generation != encounter_generation || encounter_sealed || !encounter_registered)
+		return FALSE
+	encounter_sealed = TRUE
+	return TRUE
+
+/datum/rogue_campaign/proc/award_kill(mob/living/killed)
+	if(!is_encounter() || !killed || killed.stat != DEAD || !(killed in encounter_mobs) || encounter_mobs[killed])
+		return FALSE
+	encounter_mobs[killed] = TRUE
 	for(var/player_key in players)
-		var/client/C = players[player_key]
-		var/datum/rogue_campaign_profile/profile = get_profile(C)
+		var/datum/rogue_campaign_profile/profile = profiles[player_key]
+		if(profile)
+			profile.currency += ROGUE_CAMPAIGN_KILL_REWARD
+	return TRUE
+
+/datum/rogue_campaign/proc/encounter_cleared()
+	if(!is_encounter() || !encounter_sealed || !encounter_registered || encounter_mobs.len != encounter_registered)
+		return FALSE
+	for(var/mob/living/M in encounter_mobs)
+		if(!encounter_mobs[M])
+			return FALSE
+	return TRUE
+
+/datum/rogue_campaign/proc/save_checkpoint()
+	checkpoint_floor = floor
+	checkpoint_room = room
+	for(var/player_key in players)
+		var/datum/rogue_campaign_profile/profile = profiles[player_key]
 		if(profile)
 			profile.floor = floor
 			profile.room = room
 			profile.checkpoint_floor = floor
 			profile.checkpoint_room = room
+
+/datum/rogue_campaign/proc/complete_room()
+	if(state != ROGUE_CAMPAIGN_STATE_ENCOUNTER || !encounter_cleared())
+		return FALSE
+	room++
+	save_checkpoint()
+	clear_encounter()
 	ready_players.Cut()
-	if(room % 3 == 0)
-		state = ROGUE_CAMPAIGN_STATE_REWARD
-	else
-		state = ROGUE_CAMPAIGN_STATE_HUB
+	state = (room % 3 == 0) ? ROGUE_CAMPAIGN_STATE_REWARD : ROGUE_CAMPAIGN_STATE_HUB
 	return TRUE
 
 /datum/rogue_campaign/proc/finish_boss()
-	if(state != ROGUE_CAMPAIGN_STATE_BOSS || room != ROGUE_CAMPAIGN_ROOMS_PER_FLOOR - 1)
+	if(state != ROGUE_CAMPAIGN_STATE_BOSS || room != ROGUE_CAMPAIGN_ROOMS_PER_FLOOR - 1 || !encounter_cleared())
 		return FALSE
 	room++
+	clear_encounter()
 	ready_players.Cut()
 	if(floor >= ROGUE_CAMPAIGN_MAX_FLOORS)
+		save_checkpoint()
 		state = ROGUE_CAMPAIGN_STATE_COMPLETE
 		return TRUE
 	floor++
 	room = 0
-	for(var/player_key in players)
-		var/client/C = players[player_key]
-		var/datum/rogue_campaign_profile/profile = get_profile(C)
-		if(profile)
-			profile.floor = floor
-			profile.room = 0
-			profile.checkpoint_floor = floor
-			profile.checkpoint_room = 0
+	save_checkpoint()
 	state = ROGUE_CAMPAIGN_STATE_HUB
 	return TRUE
 
 /datum/rogue_campaign/proc/return_to_checkpoint()
-	for(var/player_key in players)
-		var/client/C = players[player_key]
-		var/datum/rogue_campaign_profile/profile = get_profile(C)
-		if(profile)
-			profile.floor = profile.checkpoint_floor
-			profile.room = profile.checkpoint_room
-	floor = 1
-	room = 0
-	if(players.len)
-		var/client/first_player = players[players[1]]
-		var/datum/rogue_campaign_profile/first_profile = get_profile(first_player)
-		if(first_profile)
-			floor = first_profile.checkpoint_floor
-			room = first_profile.checkpoint_room
-	state = ROGUE_CAMPAIGN_STATE_HUB
+	if(!is_encounter())
+		return FALSE
+	encounter_generation++
+	clear_encounter()
+	floor = checkpoint_floor
+	room = checkpoint_room
+	selected_route = null
 	ready_players.Cut()
+	state = ROGUE_CAMPAIGN_STATE_HUB
 	return TRUE
 
 GLOBAL_DATUM_INIT(rogue_campaign, /datum/rogue_campaign, new)
