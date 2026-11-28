@@ -28,20 +28,15 @@ SUBSYSTEM_DEF(nightshift)
 	var/high_security_mode = FALSE
 
 /datum/controller/subsystem/nightshift/Initialize()
-//	if(!CONFIG_GET(flag/enable_night_shifts))
-//		can_fire = FALSE
-	if(SSmapping?.current_map?.map_name == "Desert Town")
-		apply_desert_times()
-		if(!GLOB.mirage_controller)
-			GLOB.mirage_controller = new
-			GLOB.mirage_controller.MoveOasis()
-	if(SSmapping?.current_map?.map_name == "Build Your Own Settlement")
-		apply_desert_times()
-	if(GLOB.campaign_settings.campaign_mode && GLOB.campaign_settings.default_time_of_day) // CAMPAIGN: fixed time of day
+	if(GLOB.campaign_settings.campaign_mode && GLOB.campaign_settings.default_time_of_day)
 		GLOB.todoverride = GLOB.campaign_settings.default_time_of_day
+	if(!CONFIG_GET(flag/enable_night_shifts))
+		can_fire = FALSE
+	if(SSmapping?.config?.map_name == "Desert Town")
+		apply_desert_times()
+	if(SSmapping?.config?.map_name == "Build Your Own Settlement")
+		apply_desert_times()
 	current_tod = settod()
-	if(GLOB.todoverride)
-		current_tod = null // make the first fire() refresh lighting for the override
 	return ..()
 
 /datum/controller/subsystem/nightshift/fire(resumed = FALSE)
@@ -113,7 +108,7 @@ SUBSYSTEM_DEF(nightshift)
 			if(HAS_TRAIT(src, TRAIT_VAMP_DREAMS))
 				apply_status_effect(/datum/status_effect/debuff/vamp_dreams)
 			if(HAS_TRAIT(src, TRAIT_NIGHT_OWL) && !HAS_TRAIT(src, TRAIT_NOSLEEP))
-				advance_sleep_depravation()
+				apply_status_effect(/datum/status_effect/debuff/sleepytime)
 		if("dusk")
 			SEND_SIGNAL(src, COMSIG_MOB_DUSKED)
 		if("night")
@@ -124,60 +119,10 @@ SUBSYSTEM_DEF(nightshift)
 			if(HAS_TRAIT(src, TRAIT_NIGHT_OWL))
 				add_stress(/datum/stressevent/night_owl)
 			else
-				advance_sleep_depravation()
-
-/mob/living/carbon/human/proc/advance_sleep_depravation()
-	if(has_status_effect(/datum/status_effect/debuff/zizo_exhaustion))
-		return
-	if(has_status_effect(/datum/status_effect/debuff/sleepytime/t3))
-		return
-	if(has_status_effect(/datum/status_effect/debuff/sleepytime))
-		remove_status_effect(/datum/status_effect/debuff/sleepytime)
-		apply_status_effect(/datum/status_effect/debuff/sleepytime/t2)
-		if(!HAS_TRAIT(src, TRAIT_NIGHT_OWL))
-			add_stress(/datum/stressevent/sleepytimet2)
-			remove_stress(/datum/stressevent/sleepytime)
-		return
-	else if(has_status_effect(/datum/status_effect/debuff/sleepytime/t2))
-		remove_status_effect(/datum/status_effect/debuff/sleepytime/t2)
-		apply_status_effect(/datum/status_effect/debuff/sleepytime/t3)
-		if(!HAS_TRAIT(src, TRAIT_NIGHT_OWL))
-			add_stress(/datum/stressevent/sleepytimet3)
-			remove_stress(/datum/stressevent/sleepytimet2)
-		return
-	else 
-		apply_status_effect(/datum/status_effect/debuff/sleepytime)
-		if(!HAS_TRAIT(src, TRAIT_NIGHT_OWL))
-			add_stress(/datum/stressevent/sleepytime)
+				apply_status_effect(/datum/status_effect/debuff/sleepytime)
+				add_stress(/datum/stressevent/sleepytime)
 
 
-/mob/living/carbon/human/proc/remove_sleep_depravation(remove_all)
-	if(remove_all)
-		remove_status_effect(/datum/status_effect/debuff/sleepytime)
-		remove_status_effect(/datum/status_effect/debuff/sleepytime/t2)
-		remove_status_effect(/datum/status_effect/debuff/sleepytime/t3)
-		remove_stress(/datum/stressevent/sleepytime)
-		remove_stress(/datum/stressevent/sleepytimet2)
-		remove_stress(/datum/stressevent/sleepytimet3)
-		return
-	if(has_status_effect(/datum/status_effect/debuff/sleepytime))
-		remove_stress(/datum/stressevent/sleepytime)
-		remove_status_effect(/datum/status_effect/debuff/sleepytime)
-		return
-	if(has_status_effect(/datum/status_effect/debuff/sleepytime/t2))
-		remove_stress(/datum/stressevent/sleepytimet2)
-		remove_status_effect(/datum/status_effect/debuff/sleepytime/t2)
-		apply_status_effect(/datum/status_effect/debuff/sleepytime)
-		if(!HAS_TRAIT(src, TRAIT_NIGHT_OWL))
-			add_stress(/datum/stressevent/sleepytime)
-		return
-	if(has_status_effect(/datum/status_effect/debuff/sleepytime/t3))
-		remove_stress(/datum/stressevent/sleepytimet3)
-		remove_status_effect(/datum/status_effect/debuff/sleepytime/t3)
-		apply_status_effect(/datum/status_effect/debuff/sleepytime/t2)
-		if(!HAS_TRAIT(src, TRAIT_NIGHT_OWL))
-			add_stress(/datum/stressevent/sleepytimet2)
-		return
 
 /mob/living/carbon/human/proc/handle_sleep_triumphs()
 	if(!mind)
