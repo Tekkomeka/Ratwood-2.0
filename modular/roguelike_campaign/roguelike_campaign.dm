@@ -105,6 +105,26 @@
 	profile.currency -= amount
 	return TRUE
 
+/datum/rogue_campaign/proc/enter_hub()
+	if(state != ROGUE_CAMPAIGN_STATE_LOBBY || !players.len)
+		return FALSE
+	state = ROGUE_CAMPAIGN_STATE_HUB
+	return TRUE
+
+/datum/rogue_campaign/proc/open_route()
+	if(state != ROGUE_CAMPAIGN_STATE_HUB || !players.len || room >= ROGUE_CAMPAIGN_ROOMS_PER_FLOOR)
+		return FALSE
+	selected_route = null
+	ready_players.Cut()
+	state = ROGUE_CAMPAIGN_STATE_ROUTE
+	return TRUE
+
+/datum/rogue_campaign/proc/finish_reward()
+	if(state != ROGUE_CAMPAIGN_STATE_REWARD)
+		return FALSE
+	state = ROGUE_CAMPAIGN_STATE_HUB
+	return TRUE
+
 /datum/rogue_campaign/proc/mark_ready(client/C, ready = TRUE)
 	if(!is_player(C) || state != ROGUE_CAMPAIGN_STATE_ROUTE)
 		return FALSE
@@ -118,7 +138,7 @@
 	if(state != ROGUE_CAMPAIGN_STATE_ROUTE || !players.len || ready_players.len < players.len)
 		return FALSE
 	selected_route = route_id
-	state = ROGUE_CAMPAIGN_STATE_ENCOUNTER
+	state = (room == ROGUE_CAMPAIGN_ROOMS_PER_FLOOR - 1) ? ROGUE_CAMPAIGN_STATE_BOSS : ROGUE_CAMPAIGN_STATE_ENCOUNTER
 	encounter_generation++
 	return TRUE
 
@@ -143,17 +163,17 @@
 			profile.checkpoint_floor = floor
 			profile.checkpoint_room = room
 	ready_players.Cut()
-	if(room >= ROGUE_CAMPAIGN_ROOMS_PER_FLOOR)
-		state = ROGUE_CAMPAIGN_STATE_BOSS
-	else if(room % 3 == 0)
+	if(room % 3 == 0)
 		state = ROGUE_CAMPAIGN_STATE_REWARD
 	else
 		state = ROGUE_CAMPAIGN_STATE_HUB
 	return TRUE
 
 /datum/rogue_campaign/proc/finish_boss()
-	if(state != ROGUE_CAMPAIGN_STATE_BOSS)
+	if(state != ROGUE_CAMPAIGN_STATE_BOSS || room != ROGUE_CAMPAIGN_ROOMS_PER_FLOOR - 1)
 		return FALSE
+	room++
+	ready_players.Cut()
 	if(floor >= ROGUE_CAMPAIGN_MAX_FLOORS)
 		state = ROGUE_CAMPAIGN_STATE_COMPLETE
 		return TRUE
