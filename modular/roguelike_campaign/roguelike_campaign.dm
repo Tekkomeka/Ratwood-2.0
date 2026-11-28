@@ -43,6 +43,8 @@
 	var/list/game_masters = list()
 	var/list/profiles = list()
 	var/list/ready_players = list()
+	var/list/route_options = list()
+	var/list/reward_claimed = list()
 	var/selected_route
 	var/encounter_generation = 0
 	var/checkpoint_floor = 1
@@ -141,6 +143,11 @@
 	if(state != ROGUE_CAMPAIGN_STATE_HUB || !players.len || room >= ROGUE_CAMPAIGN_ROOMS_PER_FLOOR)
 		return FALSE
 	selected_route = null
+	route_options.Cut()
+	if(room == ROGUE_CAMPAIGN_ROOMS_PER_FLOOR - 1)
+		route_options += "Boss"
+	else
+		route_options = list("Left", "Center", "Right")
 	ready_players.Cut()
 	state = ROGUE_CAMPAIGN_STATE_ROUTE
 	return TRUE
@@ -148,6 +155,10 @@
 /datum/rogue_campaign/proc/finish_reward()
 	if(state != ROGUE_CAMPAIGN_STATE_REWARD)
 		return FALSE
+	for(var/player_key in players)
+		if(!(player_key in reward_claimed))
+			return FALSE
+	reward_claimed.Cut()
 	state = ROGUE_CAMPAIGN_STATE_HUB
 	return TRUE
 
@@ -161,7 +172,7 @@
 	return ready_players.len >= players.len
 
 /datum/rogue_campaign/proc/start_encounter(route_id)
-	if(state != ROGUE_CAMPAIGN_STATE_ROUTE || !route_id || !players.len || ready_players.len < players.len)
+	if(state != ROGUE_CAMPAIGN_STATE_ROUTE || !(route_id in route_options) || !players.len || ready_players.len < players.len)
 		return FALSE
 	clear_encounter()
 	selected_route = route_id
@@ -223,6 +234,7 @@
 	if(state != ROGUE_CAMPAIGN_STATE_ENCOUNTER || !encounter_cleared())
 		return FALSE
 	room++
+	reward_claimed.Cut()
 	save_checkpoint()
 	clear_encounter()
 	ready_players.Cut()
@@ -256,5 +268,125 @@
 	ready_players.Cut()
 	state = ROGUE_CAMPAIGN_STATE_HUB
 	return TRUE
+
+/datum/rogue_campaign/proc/choose_specialization(client/C, choice)
+	if(!is_player(C) || state != ROGUE_CAMPAIGN_STATE_HUB || room || floor != 1)
+		return FALSE
+	if(!(choice in list("Healer", "Tank", "DPS")))
+		return FALSE
+	var/datum/rogue_campaign_profile/P = get_profile(C)
+	P.specialization = choice
+	return TRUE
+
+/datum/rogue_campaign/proc/claim_reward(client/C, choice)
+	if(!is_player(C) || state != ROGUE_CAMPAIGN_STATE_REWARD || (C.ckey in reward_claimed))
+		return FALSE
+	var/datum/rogue_campaign_profile/P = get_profile(C)
+	if(!P.specialization || choice != P.specialization)
+		return FALSE
+	P.bonuses += choice
+	reward_claimed |= C.ckey
+	finish_reward()
+	return TRUE
+
+/datum/rogue_campaign/proc/unregister_game_master(client/C)
+	if(!is_game_master(C))
+		return FALSE
+	game_masters -= C.ckey
+	return TRUE
+
+/datum/rogue_campaign/proc/state_name()
+	switch(state)
+		if(ROGUE_CAMPAIGN_STATE_LOBBY)
+			return "Lobby"
+		if(ROGUE_CAMPAIGN_STATE_HUB)
+			return "Hub"
+		if(ROGUE_CAMPAIGN_STATE_ROUTE)
+			return "Route"
+		if(ROGUE_CAMPAIGN_STATE_ENCOUNTER)
+			return "Encounter"
+		if(ROGUE_CAMPAIGN_STATE_REWARD)
+			return "Reward"
+		if(ROGUE_CAMPAIGN_STATE_BOSS)
+			return "Boss"
+		if(ROGUE_CAMPAIGN_STATE_COMPLETE)
+			return "Complete"
+	return "Unknown"
+
+/client/verb/rogue_campaign_menu()
+	set name = "Campaign"
+	set category = "Campaign"
+	var/datum/rogue_campaign/C = GLOB.rogue_campaign
+	if(!C)
+		return
+	var/list/actions = list("Status")
+	if(C.is_player(src))
+		actions += "Leave"
+		if(C.state == ROGUE_CAMPAIGN_STATE_HUB && C.floor == 1 && !C.room)
+			actions += "Specialization"
+		if(C.state == ROGUE_CAMPAIGN_STATE_ROUTE)
+			actions += list("Ready", "Not ready")
+		if(C.state == ROGUE_CAMPAIGN_STATE_REWARD)
+			actions += "Claim reward"
+	else if(C.is_game_master(src))
+		actions += "Leave GM"
+		if(C.state == ROGUE_CAMPAIGN_STATE_LOBBY || C.state == ROGUE_CAMPAIGN_STATE_COMPLETE)
+			actions += "Start run"
+		if(C.state == ROGUE_CAMPAIGN_STATE_HUB)
+			actions += "Open route"
+		if(C.state == ROGUE_CAMPAIGN_STATE_ROUTE)
+			actions += "Start encounter"
+		if(C.is_encounter())
+			actions += list("Resolve encounter", "Return to checkpoint")
+	else
+		actions += list("Join player", "Join GM")
+	var/action = input(src, "Campaign action", "Campaign") as null|anything in actions
+	if(!action)
+		return
+	switch(action)
+		if("Status")
+			to_chat(src, "Campaign: [C.state_name()] | Floor [C.floor]/[ROGUE_CAMPAIGN_MAX_FLOORS] | Cleared rooms [C.room]/[ROGUE_CAMPAIGN_ROOMS_PER_FLOOR] | Players [C.players.len]/[C.max_players] | Ready [C.ready_players.len]")
+			if(C.is_player(src))
+				var/datum/rogue_campaign_profile/P = C.get_profile(src)
+				to_chat(src, "Currency: [P.currency] | Specialization: [P.specialization] | Bonuses: [P.bonuses.len]")
+		if("Join player")
+			C.register_player(src)
+		if("Join GM")
+			C.register_game_master(src)
+		if("Leave")
+			if(C.is_player(src))
+				C.unregister_player(src)
+		if("Leave GM")
+			C.unregister_game_master(src)
+		if("Specialization")
+			var/choice = input(src, "Choose specialization", "Campaign") as null|anything in list("Healer", "Tank", "DPS")
+			C.choose_specialization(src, choice)
+		if("Ready")
+			C.mark_ready(src)
+		if("Not ready")
+			C.mark_ready(src, FALSE)
+		if("Claim reward")
+			var/datum/rogue_campaign_profile/P = C.get_profile(src, FALSE)
+			if(P)
+				C.claim_reward(src, P.specialization)
+		if("Start run")
+			if(C.is_game_master(src))
+				C.start_new_run()
+		if("Open route")
+			if(C.is_game_master(src))
+				C.open_route()
+		if("Start encounter")
+			var/route = input(src, "Choose route", "Campaign") as null|anything in C.route_options
+			if(C.is_game_master(src))
+				C.start_encounter(route)
+		if("Resolve encounter")
+			if(C.is_game_master(src))
+				if(C.state == ROGUE_CAMPAIGN_STATE_BOSS)
+					C.finish_boss()
+				else
+					C.complete_room()
+		if("Return to checkpoint")
+			if(C.is_game_master(src))
+				C.return_to_checkpoint()
 
 GLOBAL_DATUM_INIT(rogue_campaign, /datum/rogue_campaign, new)
