@@ -21,6 +21,7 @@
 
 /datum/rogue_campaign_profile
 	var/ckey
+	var/currency = 0
 	var/floor = 1
 	var/room = 0
 	var/specialization
@@ -89,34 +90,43 @@
 	return !!(C && (C.ckey in players))
 
 /datum/rogue_campaign/proc/add_currency(client/C, amount)
-	if(!is_player(C) || amount <= 0)
+	if(!is_player(C) || !isnum(amount) || amount <= 0 || round(amount) != amount)
 		return FALSE
-	if(!C.prefs || !isnum(amount))
-		return FALSE
-	var/previous = C.prefs.campaign_currency
-	C.prefs.campaign_currency += amount
-	if(!C.prefs.save_preferences())
-		C.prefs.campaign_currency = previous
-		return FALSE
-	return C.prefs.campaign_currency
+	var/datum/rogue_campaign_profile/profile = get_profile(C)
+	profile.currency += amount
+	return profile.currency
 
 /datum/rogue_campaign/proc/spend_currency(client/C, amount)
-	if(!is_player(C) || amount <= 0)
+	if(!is_player(C) || !isnum(amount) || amount <= 0 || round(amount) != amount)
 		return FALSE
-	if(!C.prefs || !isnum(amount) || C.prefs.campaign_currency < amount)
+	var/datum/rogue_campaign_profile/profile = get_profile(C)
+	if(profile.currency < amount)
 		return FALSE
-	var/previous = C.prefs.campaign_currency
-	C.prefs.campaign_currency -= amount
-	if(!C.prefs.save_preferences())
-		C.prefs.campaign_currency = previous
+	profile.currency -= amount
+	return TRUE
+
+/datum/rogue_campaign/proc/start_new_run()
+	if(state != ROGUE_CAMPAIGN_STATE_LOBBY && state != ROGUE_CAMPAIGN_STATE_COMPLETE)
 		return FALSE
+	if(!players.len)
+		return FALSE
+	floor = 1
+	room = 0
+	selected_route = null
+	ready_players.Cut()
+	profiles.Cut()
+	for(var/player_key in players)
+		var/client/C = players[player_key]
+		if(C)
+			get_profile(C)
+	encounter_generation++
+	state = ROGUE_CAMPAIGN_STATE_HUB
 	return TRUE
 
 /datum/rogue_campaign/proc/enter_hub()
 	if(state != ROGUE_CAMPAIGN_STATE_LOBBY || !players.len)
 		return FALSE
-	state = ROGUE_CAMPAIGN_STATE_HUB
-	return TRUE
+	return start_new_run()
 
 /datum/rogue_campaign/proc/open_route()
 	if(state != ROGUE_CAMPAIGN_STATE_HUB || !players.len || room >= ROGUE_CAMPAIGN_ROOMS_PER_FLOOR)
