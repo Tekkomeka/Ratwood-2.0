@@ -15,6 +15,7 @@
 	sight |= SEE_TURFS
 
 	addtimer(CALLBACK(src, PROC_REF(do_after_login)), 4 SECONDS)
+	addtimer(CALLBACK(src, PROC_REF(open_campaign_menu)), 5 SECONDS)
 	new_player_panel()
 
 	if(client)
@@ -51,7 +52,7 @@
 			if(5)
 				shown_patreon_level = "Lord"
 		to_chat(src, span_info("Donator Level: [shown_patreon_level]"))
-	client.changelog()
+	// Campaign entry: changelog remains available through Open Changelog.
 
 	var/primary_server = "byond://ratwood.rip:22096"
 	var/secondary_server = "byond://ratwood.rip:22099"
@@ -87,3 +88,7 @@
 		var/usedkey = ckey(key)
 		var/list/thinz = list("takes a seat.", "settles in.", "joins the session", "joins the table.", "becomes a player.")
 		SEND_TEXT(world, span_notice("[usedkey] [pick(thinz)]"))
+
+/mob/dead/new_player/proc/open_campaign_menu()
+	if(client)
+		client.rogue_campaign_menu()
