@@ -511,7 +511,7 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 		return JOB_UNAVAILABLE_GENERIC
 	return JOB_AVAILABLE
 
-/mob/dead/new_player/proc/AttemptLateSpawn(rank)
+/mob/dead/new_player/proc/AttemptLateSpawn(rank, turf/initial_spawn_turf = null)
 	var/error = IsJobUnavailable(rank)
 	if(error != JOB_AVAILABLE)
 		to_chat(src, span_warning("[get_job_unavailable_error_message(error, rank)]"))
@@ -539,9 +539,12 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 
 	testing("basedtest 1")
 
-	SSjob.AssignRole(src, rank, 1)
+	var/assigned = SSjob.AssignRole(src, rank, 1)
+	if(initial_spawn_turf && !assigned)
+		to_chat(src, span_warning("Campaign character assignment failed."))
+		return FALSE
 	testing("basedtest 2")
-	var/mob/living/character = create_character(TRUE)	//creates the human and transfers vars and mind
+	var/mob/living/character = create_character(TRUE, initial_spawn_turf)	//creates the human and transfers vars and mind
 	testing("basedtest 3")
 	character.islatejoin = TRUE
 	var/equip = SSjob.EquipRank(character, rank, TRUE)
@@ -554,9 +557,13 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 	testing("basedtest 5")
 
 	if(job && !job.override_latejoin_spawn(character))
-		testing("basedtest 6")
-		SSjob.SendToLateJoin(character)
-		testing("basedtest 7")
+		if(initial_spawn_turf)
+			character.forceMove(initial_spawn_turf)
+			log_world("CAMPAIGN: custom latejoin hook failed; retained validated Hub turf for [character.ckey]")
+		else
+			testing("basedtest 6")
+			SSjob.SendToLateJoin(character)
+			testing("basedtest 7")
 //		if(!arrivals_docked)
 	// Remove the lobby splash for both custom and fallback latejoin spawns.
 	var/atom/movable/screen/splash/Spl = new(character.client, TRUE)
@@ -732,11 +739,11 @@ GLOBAL_LIST_INIT(roleplay_readme, world.file2list("strings/rt/rp_prompt.txt"))
 	popup.set_content(jointext(dat, ""))
 	popup.open(FALSE) // 0 is passed to open so that it doesn't use the onclose() proc
 
-/mob/dead/new_player/proc/create_character(transfer_after)
+/mob/dead/new_player/proc/create_character(transfer_after, turf/initial_spawn_turf = null)
 	spawning = 1
 	close_spawn_windows()
 
-	var/mob/living/carbon/human/H = new(loc)
+	var/mob/living/carbon/human/H = new(initial_spawn_turf ? initial_spawn_turf : loc)
 
 	var/frn = CONFIG_GET(flag/force_random_names)
 	if(!frn)
