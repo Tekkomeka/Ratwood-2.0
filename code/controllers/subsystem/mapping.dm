@@ -51,6 +51,13 @@ SUBSYSTEM_DEF(mapping)
 
 //dlete dis once #39770 is resolved
 /datum/controller/subsystem/mapping/proc/HACK_LoadMapConfig()
+	if(GLOB.campaign_settings?.campaign_mode)
+		if(!config || config.config_filename != "_maps/hub.json")
+			config = load_map_config("_maps/hub.json")
+			if(!config || config.defaulted)
+				CRASH("CAMPAIGN: cannot load _maps/hub.json")
+			log_world("CAMPAIGN: selected Hub map explicitly ([config.map_file])")
+		return
 	if(!config)
 #ifdef FORCE_MAP
 		config = load_map_config(FORCE_MAP)
